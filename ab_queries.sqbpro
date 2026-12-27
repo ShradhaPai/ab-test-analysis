@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><sqlb_project><db path="C:/Users/Shradha/Desktop/AB_test_analysis/data/clean/ab_test.db" readonly="0" foreign_keys="1" case_sensitive_like="0" temp_store="0" wal_autocheckpoint="1000" synchronous="2"/><attached/><window><main_tabs open="structure browser pragmas query" current="3"/></window><tab_structure><column_width id="0" width="300"/><column_width id="1" width="0"/><column_width id="2" width="100"/><column_width id="3" width="1059"/><column_width id="4" width="0"/><expanded_item id="0" parent="1"/><expanded_item id="1" parent="1"/><expanded_item id="2" parent="1"/><expanded_item id="3" parent="1"/></tab_structure><tab_browse><table title="ab_test" custom_title="0" dock_id="1" table="4,7:mainab_test"/><dock_state state="000000ff00000000fd00000001000000020000000000000000fc0100000001fb000000160064006f0063006b00420072006f00770073006500310100000000ffffffff0000011300ffffff000000000000000000000004000000040000000800000008fc00000000"/><default_encoding codec=""/><browse_table_settings/></tab_browse><tab_sql><sql name="SQL 1*">-- Q1. How are people split between the groups?
+SELECT test_group,
+ COUNT(*) AS users,
+ ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS share_pct
+FROM ab_test
+GROUP BY test_group;
+
+-- Q2. What is each group's conversion rate?
+SELECT test_group,
+ COUNT(*) AS users,
+ SUM(converted) AS buyers,
+ ROUND(100.0 * AVG(converted), 2) AS conversion_rate
+FROM ab_test
+GROUP BY test_group;
+
+-- Q3. Which day works best for the advert?
+SELECT most_ads_day,
+ COUNT(*) AS users,
+ ROUND(100.0 * AVG(converted), 2) AS conversion_rate
+FROM ab_test
+WHERE test_group = 'ad'
+GROUP BY most_ads_day
+ORDER BY conversion_rate DESC;
+
+-- Q4. Which hours work best?
+SELECT most_ads_hour,
+ COUNT(*) AS users,
+ ROUND(100.0 * AVG(converted), 2) AS conversion_rate
+FROM ab_test
+WHERE test_group = 'ad'
+GROUP BY most_ads_hour
+HAVING COUNT(*) &gt;= 1000
+ORDER BY conversion_rate DESC
+LIMIT 5;
+
+-- Q5. Does seeing more adverts help?
+SELECT ads_band,
+ ROUND(100.0 * AVG(CASE WHEN test_group = 'ad'
+ THEN converted END), 2) AS ad_rate,
+ ROUND(100.0 * AVG(CASE WHEN test_group = 'psa'
+ THEN converted END), 2) AS psa_rate
+FROM ab_test
+GROUP BY ads_band
+ORDER BY MIN(total_ads);
+
+-- Q6. What is the lift?
+WITH rates AS (
+ SELECT test_group, AVG(converted) AS rate
+ FROM ab_test
+ GROUP BY test_group
+)
+SELECT ROUND(100.0 * (a.rate - p.rate), 2) AS difference_points,
+ ROUND(100.0 * (a.rate - p.rate) / p.rate, 1) AS relative_lift_pct
+FROM rates AS a
+JOIN rates AS p ON a.test_group = 'ad' AND p.test_group = 'psa';
+
+-- Q7. On which day was the advert's advantage biggest?
+SELECT most_ads_day,
+ ROUND(100.0 * AVG(CASE WHEN test_group = 'ad'
+ THEN converted END), 2) AS ad_rate,
+ ROUND(100.0 * AVG(CASE WHEN test_group = 'psa'
+ THEN converted END), 2) AS psa_rate
+FROM ab_test
+GROUP BY most_ads_day
+ORDER BY ad_rate - psa_rate DESC;
+
+-- 
+</sql><current_tab id="0"/></tab_sql></sqlb_project>
